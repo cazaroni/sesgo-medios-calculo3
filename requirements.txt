@@ -1,0 +1,8 @@
+trafilatura
+pandas
+numpy
+matplotlib
+seaborn
+sympy
+scipy
+jupyter

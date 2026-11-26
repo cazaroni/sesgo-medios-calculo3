@@ -1,0 +1,10 @@
+# Python
+.venv/
+__pycache__/
+.ipynb_checkpoints/
+
+# Article pages and texts are copyrighted by each outlet: not redistributed.
+# Run `bash scripts/fetch.sh` and the extract/clean scripts to rebuild them.
+data/raw/
+data/texts/
+data/clean/
