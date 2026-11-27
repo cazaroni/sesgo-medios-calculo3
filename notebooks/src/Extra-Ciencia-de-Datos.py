@@ -6,6 +6,7 @@
 #    *leave-one-out* y entrenando con 4 medios para predecir el quinto.
 # 2. **Palabras delatoras:** log-odds ponderados con prior de Dirichlet ("Fightin' Words", Monroe, Colaresi y Quinn, 2008).
 # 3. **Pruebas de permutación exactas:** ¿la separación entre lados de cada medio (Bloque 1) es real o se explica por azar?
+# 4. **Análisis por evento:** ¿se mantiene la predicción al dejar fuera una coyuntura completa y qué lado tiene mayor tasa de términos negativos en las notas emparejadas?
 
 # %%
 import sys
@@ -14,7 +15,6 @@ import itertools
 import numpy as np
 import pandas as pd
 import matplotlib.pyplot as plt
-from scipy import stats
 from sklearn.linear_model import LogisticRegression
 from comun import cargar, guardar_fig, guardar_resultados, COLOR_LADO
 
@@ -25,6 +25,11 @@ y = (meta.Enfoque == "Morena").to_numpy(int)
 fuente = meta.Fuente.to_numpy()
 evento = meta.Evento.to_numpy()
 medios = list(pd.unique(fuente))
+eventos = sorted(pd.unique(evento))
+pares = meta.assign(fila=np.arange(len(meta))).pivot(
+    index=["Evento", "Fuente"], columns="Enfoque", values="fila"
+).sort_index()
+signos = np.array(list(itertools.product((1, -1), repeat=len(pares))), dtype=np.int8)
 
 # %% [markdown]
 # ## 1. Clasificación del enfoque a partir del vocabulario
@@ -35,10 +40,18 @@ medios = list(pd.unique(fuente))
 
 
 # %%
+def normalizar(vectores):
+    return vectores / np.linalg.norm(vectores, axis=-1, keepdims=True)
+
+
+def comparar_centroides(Nte, cm, co):
+    margen = normalizar(cm) @ Nte.T - normalizar(co) @ Nte.T
+    return margen > 1e-12, margen
+
+
 def centroide(Ntr, ytr, Nte):
-    cm, co = Ntr[ytr == 1].mean(0), Ntr[ytr == 0].mean(0)
-    cos = lambda c: (Nte @ c) / np.linalg.norm(c)
-    return (cos(cm) > cos(co)).astype(int), cos(cm) - cos(co)
+    cm, co = Ntr[ytr == 1].sum(0), Ntr[ytr == 0].sum(0)
+    return comparar_centroides(Nte, cm, co)
 
 
 def logistica(Ntr, ytr, Nte):
@@ -48,7 +61,7 @@ def logistica(Ntr, ytr, Nte):
 
 def evaluar(clf, grupos):
     """Predicción fuera de muestra: entrena sin el grupo y predice el grupo."""
-    pred, score = np.zeros(30, int), np.zeros(30)
+    pred, score = np.zeros(len(grupos), int), np.zeros(len(grupos))
     for g in np.unique(grupos):
         te = grupos == g
         pred[te], score[te] = clf(N[~te], y[~te], N[te])
@@ -57,16 +70,16 @@ def evaluar(clf, grupos):
 
 res = {}
 for nombre, clf in [("centroide", centroide), ("logistica", logistica)]:
-    for esquema, grupos in [("LOO", np.arange(30)), ("medio_fuera", fuente)]:
+    for esquema, grupos in [("LOO", np.arange(len(y))), ("medio_fuera", fuente), ("evento_fuera", evento)]:
         pred, score = evaluar(clf, grupos)
         acc = (pred == y).mean()
-        p = stats.binomtest(int((pred == y).sum()), 30, 0.5, alternative="greater").pvalue
-        res[(nombre, esquema)] = {"acc": acc, "p_binom": p, "pred": pred, "score": score}
-        print(f"{nombre:10} {esquema:12} exactitud = {acc:.3f}  (p binomial vs. 50% = {p:.4f})")
+        res[(nombre, esquema)] = {"acc": acc, "pred": pred, "score": score}
+        print(f"{nombre:10} {esquema:12} exactitud = {acc:.3f}")
 
 # %% [markdown]
-# El esquema **medio fuera** es el más exigente: el modelo nunca vio notas del medio que predice. Si aun así acierta,
-# el vocabulario que distingue a los lados es común a toda la prensa y no un rasgo de un solo periódico.
+# El esquema **medio fuera** prueba la predicción en notas de un periódico ausente del entrenamiento. Los resultados
+# se refieren a los medios y eventos del corpus. Los conjuntos de entrenamiento se solapan, así que se reporta
+# la exactitud observada sin tratar los aciertos como ensayos binomiales independientes.
 
 # %%
 pred, prob = res[("logistica", "medio_fuera")]["pred"], res[("logistica", "medio_fuera")]["score"]
@@ -123,7 +136,6 @@ def angulo(a, b):
     return np.degrees(np.arccos(np.clip(a @ b / (np.linalg.norm(a) * np.linalg.norm(b)), -1, 1)))
 
 
-eventos = sorted(pd.unique(evento))
 ang_patrones = {}   # medio -> ángulo para cada uno de los 8 patrones de intercambio
 for m in medios:
     vals = []
@@ -164,13 +176,97 @@ for ax, dist, o, p, t in [(axs[0], glob, obs_glob, p_glob, "Ángulo promedio ent
 axs[0].set_ylabel("reetiquetados")
 guardar_fig("ex_permutaciones"); plt.show()
 
+# %% [markdown]
+# ## 4. Predicción en eventos nuevos y frecuencia de términos negativos
+#
+# **Predicción por evento.** Para cada evento se entrenan los dos modelos con las 20 notas de los otros dos eventos.
+# Se evalúan los aciertos en las 10 notas restantes, con una base de 50 % porque los dos enfoques están balanceados.
+# Para evaluar el centroide se repite el mismo procedimiento tras intercambiar las etiquetas en cada par posible
+# de medio y evento. En cada reetiquetado se vuelven a ajustar los centroides y se comparan las predicciones con las etiquetas intercambiadas.
+
+# %%
+notas_evento = {ev: int((evento == ev).sum()) for ev in eventos}
+aciertos_evento = {
+    nombre: {ev: int(((detalle["pred"] == y) & (evento == ev)).sum()) for ev in eventos}
+    for (nombre, esquema), detalle in res.items() if esquema == "evento_fuera"
+}
+filas_morena = pares["Morena"].to_numpy()
+filas_oposicion = pares["Oposición"].to_numpy()
+etiquetas_perm = np.empty((len(signos), len(y)), dtype=bool)
+etiquetas_perm[:, filas_morena] = signos == 1
+etiquetas_perm[:, filas_oposicion] = signos == -1
+aciertos_perm = np.zeros(len(signos), dtype=int)
+for ev in eventos:
+    prueba = evento == ev
+    entrenamiento = ~prueba
+    etiquetas_train = etiquetas_perm[:, entrenamiento]
+    cm = etiquetas_train @ N[entrenamiento]
+    co = (~etiquetas_train) @ N[entrenamiento]
+    pred_perm, _ = comparar_centroides(N[prueba], cm, co)
+    aciertos_perm += (pred_perm == etiquetas_perm[:, prueba]).sum(axis=1)
+
+aciertos_observados = sum(aciertos_evento["centroide"].values())
+p_evento = (aciertos_perm >= aciertos_observados).mean()
+print(f"Centroide, evento fuera: {aciertos_observados}/{len(y)}, p de permutación = {p_evento:.4f}")
+pd.DataFrame({"Notas": notas_evento, "Centroide": aciertos_evento["centroide"],
+              "Regresión logística": aciertos_evento["logistica"]})
+
+# %% [markdown]
+# **Términos negativos.** Después de observar los resultados de vocabulario, se eligieron las familias
+# *mentira*, *inseguridad* y *corrupción* para explorar si las notas sobre un lado usan más palabras asociadas
+# con acusaciones o problemas. Se divide su conteo entre la longitud de cada nota y se multiplica por 1000.
+# En cada par se calcula la tasa de la nota sobre la oposición menos la de la nota sobre Morena. Una tasa mayor
+# puede reflejar citas, lenguaje de campaña o los temas de la noticia. El indicador no identifica a quién se critica.
+
+# %%
+terminos_negativos = ["mentira", "inseguridad", "corrupción"]
+palabras = carac.set_index("Documento").loc[df.Documento, "Palabras totales"].to_numpy()
+tasa = 1000 * df[terminos_negativos].sum(axis=1).to_numpy() / palabras
+tasas_pares = pd.DataFrame(tasa[pares.to_numpy()], index=pares.index, columns=pares.columns)
+brechas = tasas_pares["Oposición"] - tasas_pares["Morena"]
+brecha_media = brechas.mean()
+dist_brecha = signos @ brechas.to_numpy() / len(pares)
+p_negativos = (np.abs(dist_brecha) >= abs(brecha_media) - 1e-12).mean()
+print(f"Diferencia media: {brecha_media:+.3f} menciones por 1000 palabras, p bilateral = {p_negativos:.4f}")
+tasas_pares.assign(Diferencia=brechas).round(3)
+
+# %%
+posiciones = np.arange(len(brechas))
+colores = pd.Series("#777777", index=brechas.index)
+colores.loc[brechas > 0] = COLOR_LADO["Oposición"]
+colores.loc[brechas < 0] = COLOR_LADO["Morena"]
+fig, ax = plt.subplots(figsize=(8.4, 5.4))
+ax.axvline(0, color="#777777", linewidth=0.8)
+ax.hlines(posiciones, 0, brechas, color=colores, linewidth=1.5)
+ax.scatter(brechas, posiciones, color=colores, s=28, zorder=3)
+ax.set_yticks(posiciones, [f"{ev} · {medio}" for ev, medio in brechas.index])
+ax.invert_yaxis()
+ax.set_xlabel("Menciones por 1000 palabras (oposición menos Morena)")
+ax.grid(axis="x", alpha=0.2)
+guardar_fig("ex_terminos_negativos")
+plt.show()
+
+# %% [markdown]
+# Ambas pruebas usan como referencia una hipótesis bajo la cual las etiquetas de cada par son intercambiables.
+# Las notas se seleccionaron de manera observacional, y los tres eventos pertenecen al mismo ciclo político.
+# La validación mide cuánto se traslada el modelo entre esas coyunturas. La prueba de términos negativos es exploratoria
+# porque las familias se eligieron después de ver el corpus.
+
 # %%
 guardar_resultados("extra", {
     "acc": {f"{k[0]}_{k[1]}": v["acc"] for k, v in res.items()},
-    "p_binom": {f"{k[0]}_{k[1]}": v["p_binom"] for k, v in res.items()},
     "acc_medio": acc_medio,
     "fightin": fw.set_index("término")["z"].to_dict(),
     "obs_angulos": obs, "p_medio": p_medio,
     "obs_glob": obs_glob, "p_glob": p_glob, "obs_rvr": obs_rvr, "p_rvr": p_rvr,
     "n_perm": len(glob),
+    "evento_fuera": {"notas": notas_evento, "aciertos": aciertos_evento, "p_centroide": p_evento},
+    "terminos_negativos": {
+        "tasas_por_lado": tasas_pares.mean().to_dict(),
+        "brecha_media": brecha_media,
+        "pares_mayor_oposicion": int((brechas > 0).sum()),
+        "pares_mayor_morena": int((brechas < 0).sum()),
+        "empates": int((brechas == 0).sum()),
+        "p_bilateral": p_negativos,
+    },
 })

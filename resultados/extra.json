@@ -2,14 +2,10 @@
   "acc": {
     "centroide_LOO": 0.8333333333333334,
     "centroide_medio_fuera": 0.8666666666666667,
+    "centroide_evento_fuera": 0.7,
     "logistica_LOO": 0.8,
-    "logistica_medio_fuera": 0.8333333333333334
-  },
-  "p_binom": {
-    "centroide_LOO": 0.00016245711594820025,
-    "centroide_medio_fuera": 2.9738061130046848e-05,
-    "logistica_LOO": 0.0007154531776905061,
-    "logistica_medio_fuera": 0.00016245711594820025
+    "logistica_medio_fuera": 0.8333333333333334,
+    "logistica_evento_fuera": 0.6333333333333333
   },
   "acc_medio": {
     "El Universal": 0.6666666666666666,
@@ -50,5 +46,36 @@
   "p_glob": 0.1318359375,
   "obs_rvr": 28.409499976028272,
   "p_rvr": 0.3193359375,
-  "n_perm": 32768
+  "n_perm": 32768,
+  "evento_fuera": {
+    "notas": {
+      "E1-2022": 10,
+      "E2-2023": 10,
+      "E3-2024": 10
+    },
+    "aciertos": {
+      "centroide": {
+        "E1-2022": 6,
+        "E2-2023": 8,
+        "E3-2024": 7
+      },
+      "logistica": {
+        "E1-2022": 6,
+        "E2-2023": 7,
+        "E3-2024": 6
+      }
+    },
+    "p_centroide": 0.05767822265625
+  },
+  "terminos_negativos": {
+    "tasas_por_lado": {
+      "Morena": 0.944075554686994,
+      "Oposición": 2.2697165062516738
+    },
+    "brecha_media": 1.3256409515646799,
+    "pares_mayor_oposicion": 8,
+    "pares_mayor_morena": 1,
+    "empates": 6,
+    "p_bilateral": 0.2109375
+  }
 }
