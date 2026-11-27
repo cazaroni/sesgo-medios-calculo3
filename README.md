@@ -15,10 +15,26 @@ data/datos_proyecto.csv        vectores de frecuencias de los 12 términos (Bloq
 data/caracteristicas_texto.csv palabras, oraciones y palabras distintas (Bloque III)
 data/metadatos.csv             fecha, evento y enfoque de cada nota
 scripts/                       descarga, extracción, limpieza y construcción del dataset
-notebooks/                     un notebook por bloque (en preparación)
+notebooks/                     ocho bloques y una extensión opcional de ciencia de datos
+notebooks/src/                 código fuente de los notebooks
+figuras/                       gráficas generadas por los notebooks
+resultados/                    resultados numéricos en formato JSON
 ```
 
-## Reproducir
+## Ejecutar los notebooks
+
+Desde la raíz del repositorio, instala las dependencias e inicia Jupyter en `notebooks/`:
+
+```bash
+python -m venv .venv
+.venv/bin/python -m pip install -r requirements.txt
+cd notebooks
+../.venv/bin/jupyter lab
+```
+
+Abre los notebooks de `Bloque-I.ipynb` a `Bloque-VIII.ipynb` o `Extra-Ciencia-de-Datos.ipynb` y ejecuta todas las celdas. Los notebooks usan los CSV incluidos en `data/`.
+
+## Reconstruir los datos
 Los textos de las notas pertenecen a cada medio, por eso no se incluyen en este repositorio. Para reconstruirlos:
 ```bash
 python -m venv .venv && .venv/bin/pip install -r requirements.txt

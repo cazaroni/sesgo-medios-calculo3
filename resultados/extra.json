@@ -1,0 +1,54 @@
+{
+  "acc": {
+    "centroide_LOO": 0.8333333333333334,
+    "centroide_medio_fuera": 0.8666666666666667,
+    "logistica_LOO": 0.8,
+    "logistica_medio_fuera": 0.8333333333333334
+  },
+  "p_binom": {
+    "centroide_LOO": 0.00016245711594820025,
+    "centroide_medio_fuera": 2.9738061130046848e-05,
+    "logistica_LOO": 0.0007154531776905061,
+    "logistica_medio_fuera": 0.00016245711594820025
+  },
+  "acc_medio": {
+    "El Universal": 0.6666666666666666,
+    "Milenio": 1.0,
+    "El Financiero": 0.8333333333333334,
+    "Excélsior": 0.8333333333333334,
+    "Regeneración": 0.8333333333333334
+  },
+  "fightin": {
+    "esperanza": -3.1232811392472515,
+    "mentira": -2.458916878538214,
+    "inseguridad": -2.458916878538214,
+    "ciudadanos": -1.8718471970102601,
+    "privatización": -1.7892289059307211,
+    "triunfo": -0.8553713927270653,
+    "historia": 0.7386502753099401,
+    "unidad": 0.9418363519665602,
+    "corrupción": 1.2515230370171777,
+    "democracia": 1.900730570053536,
+    "pueblo": 2.462336469404989,
+    "transformación": 3.083401225170072
+  },
+  "obs_angulos": {
+    "El Universal": 42.942337849599106,
+    "Milenio": 45.33576343173374,
+    "El Financiero": 34.610369535200704,
+    "Excélsior": 54.21087115096961,
+    "Regeneración": 72.68433546790406
+  },
+  "p_medio": {
+    "El Universal": 1.0,
+    "Milenio": 0.5,
+    "El Financiero": 0.5,
+    "Excélsior": 0.5,
+    "Regeneración": 0.25
+  },
+  "obs_glob": 49.956735487081446,
+  "p_glob": 0.1318359375,
+  "obs_rvr": 28.409499976028272,
+  "p_rvr": 0.3193359375,
+  "n_perm": 32768
+}
